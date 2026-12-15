@@ -1,0 +1,27 @@
+{
+  "name": "someones-day",
+  "version": "1.0.0",
+  "description": "29200억 중 하루 — 적정기술 발명 수행평가를 위한 디자인 씽킹 공감하기 웹 앱 (Vanilla JavaScript)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/serve.mjs . 5173",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node --test e2e/*.test.mjs",
+    "typecheck": "tsc -p jsconfig.json",
+    "build": "node scripts/build.mjs",
+    "gallery": "node scripts/gallery.mjs",
+    "check": "npm run typecheck && npm test && npm run build",
+    "build:api": "node scripts/build.mjs --api",
+    "build:demo": "node scripts/build.mjs --demo",
+    "build:functions": "node scripts/build-functions.mjs",
+    "deploy": "firebase deploy --only hosting,functions,firestore"
+  },
+  "license": "CC-BY-NC-4.0",
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,55 @@
+# 시험과 배포
+#  - 모든 push·PR: 시험(npm test)과 빌드 확인
+#  - main에 push: 시험을 통과하면 Firebase에 배포(Hosting + Cloud Functions + Firestore 규칙)
+# 저장소 Settings → Secrets and variables → Actions 에 넣어 주세요(README 참고).
+#   Secrets   FIREBASE_SERVICE_ACCOUNT  배포용 서비스 계정 키(JSON 전체)
+#             FIREBASE_PROJECT_ID       Firebase 프로젝트 ID
+#   Variables (선택, 비밀 아님) CLASS_CODES, AI_PROVIDER, AI_MODEL, AI_DAILY_LIMIT, AI_CLASS_DAILY_LIMIT
+#             → 배포 때 functions/.env 로 만들어져요. AI 키·교사 비밀번호는 여기 말고 Firebase 비밀값(Secret Manager)에.
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - run: npm test
+      - run: npm run build:api
+      - run: npm run build:functions
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci || npm install
+      - run: npm --prefix functions install
+      - name: 함수 설정 만들기(비밀 아님, 저장소 Variables에서)
+        env:
+          CLASS_CODES: ${{ vars.CLASS_CODES }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_DAILY_LIMIT: ${{ vars.AI_DAILY_LIMIT }}
+          AI_CLASS_DAILY_LIMIT: ${{ vars.AI_CLASS_DAILY_LIMIT }}
+        run: |
+          : > functions/.env
+          for k in CLASS_CODES AI_PROVIDER AI_MODEL AI_DAILY_LIMIT AI_CLASS_DAILY_LIMIT; do
+            v="${!k}"
+            if [ -n "$v" ]; then printf '%s=%s\n' "$k" "$v" >> functions/.env; fi
+          done
+      - name: 서비스 계정 키 준비
+        run: echo "$SA" > "$RUNNER_TEMP/sa.json"
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Firebase 배포
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx --yes firebase-tools@latest deploy --only hosting,functions,firestore --project "${{ secrets.FIREBASE_PROJECT_ID }}" --non-interactive --force

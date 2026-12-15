@@ -1,0 +1,10 @@
+rules_version = '2';
+// 브라우저에서 Firestore를 직접 읽고 쓰지 못하게 모두 막는다.
+// 앱의 모든 데이터는 Cloud Functions(Admin SDK)가 수업 코드·기기 열쇠·교사 비밀번호를 확인한 뒤에만 읽고 쓴다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
